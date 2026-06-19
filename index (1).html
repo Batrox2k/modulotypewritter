@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modulo Typewriter</title>
+<script src="opentype.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Special+Elite&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F2EFE9;--ink:#1A1A18;--panel:#ECEAE3;--border:#D0CCC2;
+  --accent:#C84B2F;--accent2:#2F5FC8;--muted:#888680;--pw:300px;
+}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:'DM Mono',monospace;overflow:hidden}
+#app{display:flex;width:100vw;height:100vh}
+
+/* PANEL */
+#panel{width:var(--pw);min-width:var(--pw);background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;z-index:10}
+#panel::-webkit-scrollbar{width:3px}
+#panel::-webkit-scrollbar-thumb{background:var(--border)}
+.ph{padding:20px 22px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel);z-index:1}
+.ph h1{font-family:'Special Elite',serif;font-size:19px;letter-spacing:.04em;line-height:1.15}
+.ph p{font-size:9px;color:var(--muted);margin-top:3px;letter-spacing:.08em;text-transform:uppercase}
+.sec{padding:14px 22px;border-bottom:1px solid var(--border)}
+.sl{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:11px}
+.sr{margin-bottom:10px}
+.sm{display:flex;justify-content:space-between;margin-bottom:4px}
+.sm span{font-size:9px;letter-spacing:.04em}
+.sv{color:var(--ink);font-weight:500;min-width:32px;text-align:right;transition:color .15s}
+.sr:focus-within .sv{color:var(--accent2)}
+input[type=range]{-webkit-appearance:none;width:100%;height:1px;background:var(--border);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--ink);cursor:pointer;transition:transform .15s,background .15s}
+input[type=range]::-webkit-slider-thumb:hover{background:var(--accent2);transform:scale(1.5)}
+.tabs{display:flex}
+.tab{flex:1;padding:8px 4px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .12s;margin-right:-1px}
+.tab:first-child{border-radius:2px 0 0 2px}
+.tab:last-child{border-radius:0 2px 2px 0;margin-right:0}
+.tab.active{background:var(--ink);border-color:var(--ink);color:var(--bg);z-index:1}
+.tab:hover:not(.active){border-color:var(--accent);color:var(--accent)}
+.cr{display:flex;gap:8px}
+.cg{flex:1}
+.cg label{display:block;font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+input[type=color]{-webkit-appearance:none;width:100%;height:26px;border:1px solid var(--border);background:transparent;cursor:pointer;padding:2px}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:none}
+#kb{display:flex;flex-wrap:wrap;gap:3px}
+.key{width:26px;height:26px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'DM Mono',monospace;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .1s;text-transform:uppercase;border-radius:2px}
+.key:hover{border-color:var(--ink);color:var(--ink)}
+.key.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.key.na{opacity:.2;cursor:not-allowed;pointer-events:none}
+#ti{width:100%;background:transparent;border:1px solid var(--border);color:var(--ink);font-family:'DM Mono',monospace;font-size:13px;padding:9px 10px;outline:none;resize:none;height:68px;letter-spacing:.04em;border-radius:2px;transition:border-color .15s;line-height:1.5}
+#ti:focus{border-color:var(--accent)}
+#ti::placeholder{color:var(--muted)}
+.eg{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.btn{padding:9px 6px;font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;border:1px solid;border-radius:2px;transition:all .12s;text-align:center}
+.bi{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.bi:hover{background:var(--accent);border-color:var(--accent)}
+.bg_{background:transparent;border-color:var(--border);color:var(--muted)}
+.bg_:hover{border-color:var(--ink);color:var(--ink)}
+.bf{grid-column:1/-1;background:var(--accent);border-color:var(--accent);color:#fff;font-size:10px;padding:11px}
+.bf:hover{background:#a63020;border-color:#a63020}
+
+/* PREVIEW ZONE — SVG */
+#cw{flex:1;position:relative;overflow:hidden;background:var(--bg)}
+#cw::before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle,var(--border) 1px,transparent 1px);background-size:24px 24px;opacity:.45;pointer-events:none}
+#preview-svg{position:absolute;inset:0;width:100%;height:100%}
+
+/* placeholder text */
+#placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);letter-spacing:.06em;pointer-events:none}
+
+/* STATUS */
+#sb{position:absolute;bottom:12px;left:16px;font-size:8px;letter-spacing:.1em;color:var(--muted);z-index:5;pointer-events:none}
+#sb b{color:var(--ink);font-weight:500}
+#hint{position:absolute;top:12px;right:16px;font-size:8px;letter-spacing:.1em;color:var(--muted);z-index:5}
+
+/* TOAST */
+#toast{position:absolute;bottom:36px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--ink);color:var(--bg);font-size:9px;letter-spacing:.12em;text-transform:uppercase;padding:7px 15px;border-radius:2px;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;z-index:20}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="panel">
+  <div class="ph">
+    <h1>Modulo<br>Typewriter</h1>
+    <p>Éditeur vectoriel</p>
+  </div>
+
+  <div class="sec">
+    <div class="sl">Prévisualisation</div>
+    <div class="tabs">
+      <button class="tab active" id="tab-t" onclick="setMode('texte')">Texte libre</button>
+      <button class="tab" id="tab-l" onclick="setMode('lettre')">Lettre seule</button>
+    </div>
+  </div>
+
+  <div class="sec" id="sec-t">
+    <div class="sl">Votre texte</div>
+    <textarea id="ti" placeholder="Tapez ici…" spellcheck="false"></textarea>
+  </div>
+
+  <div class="sec" id="sec-l" style="display:none">
+    <div class="sl">Sélection</div>
+    <div id="kb"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sl">Grille</div>
+    <div class="sr"><div class="sm"><span>Largeur cellule</span><span class="sv" id="v-cw">40</span></div><input type="range" id="s-cw" min="8" max="120" step="1" value="40"></div>
+    <div class="sr"><div class="sm"><span>Hauteur cellule</span><span class="sv" id="v-ch">40</span></div><input type="range" id="s-ch" min="8" max="120" step="1" value="40"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sl">Module</div>
+    <div class="sr"><div class="sm"><span>Scale X</span><span class="sv" id="v-sx">1.00</span></div><input type="range" id="s-sx" min="0.05" max="1.5" step="0.01" value="1.0"></div>
+    <div class="sr"><div class="sm"><span>Scale Y</span><span class="sv" id="v-sy">1.00</span></div><input type="range" id="s-sy" min="0.05" max="1.5" step="0.01" value="1.0"></div>
+    <div class="sr"><div class="sm"><span>Espacement</span><span class="sv" id="v-sp">6</span></div><input type="range" id="s-sp" min="0" max="100" step="1" value="6"></div>
+    <div class="sr"><div class="sm"><span>Rayon coins</span><span class="sv" id="v-rr">0</span></div><input type="range" id="s-rr" min="0" max="30" step="1" value="0"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sl">Couleurs</div>
+    <div class="cr">
+      <div class="cg"><label>Module</label><input type="color" id="c-fill" value="#1A1A18"></div>
+      <div class="cg"><label>Fond</label><input type="color" id="c-bg" value="#F2EFE9"></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sl">Export</div>
+    <div class="eg">
+      <button class="btn bi" onclick="expPNG()">↓ PNG</button>
+      <button class="btn bi" onclick="expSVG()">↓ SVG</button>
+      <button class="btn bg_" onclick="saveCfg()">↓ Config</button>
+      <button class="btn bg_" onclick="document.getElementById('fi').click()">↑ Config</button>
+      <button class="btn bf" onclick="expTTF()">↓ Télécharger police TTF</button>
+    </div>
+    <input type="file" id="fi" accept=".json" style="display:none" onchange="loadCfg(event)">
+  </div>
+</div>
+
+<!-- PREVIEW : SVG pur, 100% vectoriel -->
+<div id="cw">
+  <svg id="preview-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="placeholder">Tapez votre texte dans le panneau →</div>
+  <div id="hint">lettres grises = non disponibles</div>
+  <div id="sb">grille <b id="st-c">40×40</b> · scale <b id="st-s">1.00×1.00</b> · coins <b id="st-r">0</b></div>
+</div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════ MATRICES ══════════════════════
+   Système de baseline typographique :
+   - BASE_ROWS = 8  → lettres normales (a c e m n o r s u v w x z)
+   - ASC_ROWS  = 10 → ascendantes (b d f h k l t) : alignées en bas, dépassent en haut
+   - DESC_ROWS = 9  → descendantes (g j p q y)    : alignées en haut (baseline), dépassent en bas
+   
+   Chaque lettre a un champ `base` = nombre de rangées AU-DESSUS de la baseline.
+   La baseline commune = max ascendance = 10 rangées.
+   Ligne totale = ASC_ROWS + DESC_EXTRA = 10 + 1 = 11 rangées (1 rangée de descente max pour g,j,p,q,y).
+   
+   En pratique :
+   - Normale  (rows=8)  : base=8,  descend=0  → ox depuis baseline: 8 rangées au-dessus
+   - Ascend.  (rows=10) : base=10, descend=0  → 10 rangées au-dessus
+   - Descend. (rows=9)  : base=7,  descend=2  → 7 au-dessus baseline, 2 en dessous
+     (les 7 premières rangées = corps, rangées 8-9 = jambage descendant)
+══════════════════════════════════════════════════════ */
+
+// base  = nb rangées AU-DESSUS de la cap-line (= haut des normales, 8 rangées)
+// adv   = avance horizontale visuelle en colonnes (override pour i et l)
+//
+// Règle d'alignement vertical :
+//   - Normales  (base=8)  : top aligné sur la cap-line, bottom sur la baseline
+//   - Ascendantes (base=10): dépassent au-dessus de la cap-line de 2 rangées
+//   - Descendantes (base=8): top aligné sur la cap-line, jambage descend sous la baseline
+//
+// Cap-line  = Y de référence commune = ligne du dessus des lettres normales
+// Baseline  = cap-line + 8*ch
+
+const LETTERS = {
+  a:{rows:8,cols:7,base:8,m:[[0,1,1,1,1,0,0],[1,0,0,0,0,1,0],[0,0,0,0,0,1,0],[0,0,1,1,1,1,0],[0,1,0,0,0,1,0],[1,0,0,0,0,1,0],[1,0,0,0,0,1,0],[0,1,1,1,1,0,1]]},
+  b:{rows:10,cols:7,base:10,m:[[0,1,1,0,0,0,0],[0,1,0,0,0,0,0],[0,1,0,0,0,0,0],[0,1,1,1,1,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,0,1],[0,1,0,0,0,0,1],[0,1,0,0,0,0,1],[0,1,0,0,0,1,0],[1,0,1,1,1,0,0]]},
+  c:{rows:8,cols:7,base:8,m:[[0,0,1,1,1,1,0],[0,1,0,0,0,0,1],[1,0,0,0,0,0,1],[1,0,0,0,0,0,0],[1,0,0,0,0,0,0],[1,0,0,0,0,0,1],[0,1,0,0,0,1,0],[0,0,1,1,1,0,0]]},
+  d:{rows:10,cols:7,base:10,m:[[0,0,0,0,1,1,0],[0,0,0,0,0,1,0],[0,0,0,0,0,1,0],[0,0,1,1,1,1,0],[0,1,0,0,0,1,0],[1,0,0,0,0,1,0],[1,0,0,0,0,1,0],[1,0,0,0,0,1,0],[0,1,0,0,0,1,0],[0,0,1,1,1,0,1]]},
+  e:{rows:8,cols:7,base:8,m:[[0,0,1,1,1,0,0],[0,1,0,0,0,1,0],[1,0,0,0,0,0,1],[1,1,1,1,1,1,1],[1,0,0,0,0,0,0],[1,0,0,0,0,0,1],[0,1,0,0,0,1,0],[0,0,1,1,1,0,0]]},
+  f:{rows:10,cols:7,base:10,m:[[0,0,0,1,1,1,0],[0,0,1,0,0,0,1],[0,0,1,0,0,0,1],[1,1,1,1,0,0,0],[0,0,1,0,0,0,0],[0,0,1,0,0,0,0],[0,0,1,0,0,0,0],[0,0,1,0,0,0,0],[0,0,1,0,0,0,0],[0,1,1,1,0,0,0]]},
+  // descendantes : base=8 → top sur cap-line, rangées 9+ = jambage sous baseline
+  g:{rows:9,cols:7,base:8,m:[[0,1,1,1,0,1,0],[1,0,0,0,1,0,0],[1,0,0,0,1,0,0],[0,1,1,1,0,0,0],[0,1,0,0,0,0,0],[0,1,1,1,1,1,0],[1,0,0,0,0,0,1],[1,0,0,0,0,0,1],[0,1,1,1,1,1,0]]},
+  h:{rows:10,cols:7,base:10,m:[[1,1,0,0,0,0,0],[0,1,0,0,0,0,0],[0,1,0,1,1,0,0],[0,1,1,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[1,1,1,0,1,1,1]]},
+  // i : largeur visuelle réduite — adv=3 colonnes effectives
+  i:{rows:10,cols:4,base:10,adv:3,m:[[0,1,0,0],[0,0,0,0],[1,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0],[1,1,1,0]]},
+  // j descendante
+  j:{rows:9,cols:5,base:8,m:[[0,0,0,1,1],[0,0,0,0,1],[0,0,0,0,1],[0,0,0,0,1],[0,0,0,0,1],[0,0,0,0,1],[0,1,0,0,1],[0,1,0,1,0],[0,0,1,0,0]]},
+  k:{rows:10,cols:7,base:10,m:[[1,1,0,0,0,0,0],[0,1,0,0,0,0,0],[0,1,0,0,1,1,1],[0,1,0,0,0,1,0],[0,1,0,0,1,0,0],[0,1,0,1,0,0,0],[0,1,1,0,1,0,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[1,1,1,0,1,1,1]]},
+  // l : largeur visuelle réduite — adv=3 colonnes effectives
+  l:{rows:10,cols:3,base:10,adv:3,m:[[1,1,0],[0,1,0],[0,1,0],[0,1,0],[0,1,0],[0,1,0],[0,1,0],[0,1,0],[0,1,0],[1,1,1]]},
+  m:{rows:8,cols:11,base:8,m:[[1,1,0,1,1,0,0,1,1,0,0],[0,1,1,0,0,1,1,0,0,1,0],[0,1,0,0,0,1,0,0,0,1,0],[0,1,0,0,0,1,0,0,0,1,0],[0,1,0,0,0,1,0,0,0,1,0],[0,1,0,0,0,1,0,0,0,1,0],[0,1,0,0,0,1,0,0,0,1,0],[1,1,1,0,1,1,1,0,1,1,1]]},
+  n:{rows:8,cols:7,base:8,m:[[1,1,0,1,1,0,0],[0,1,1,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[1,1,1,0,1,1,1]]},
+  o:{rows:8,cols:7,base:8,m:[[0,0,1,1,1,0,0],[0,1,0,0,0,1,0],[1,0,0,0,0,0,1],[1,0,0,0,0,0,1],[1,0,0,0,0,0,1],[1,0,0,0,0,0,1],[0,1,0,0,0,1,0],[0,0,1,1,1,0,0]]},
+  // p descendante
+  p:{rows:9,cols:7,base:8,m:[[1,1,0,1,1,1,0],[0,1,1,0,0,0,1],[0,1,0,0,0,0,1],[0,1,0,0,0,0,1],[0,1,1,0,0,0,1],[0,1,0,1,1,1,0],[0,1,0,0,0,0,0],[0,1,0,0,0,0,0],[1,1,1,0,0,0,0]]},
+  // q descendante
+  q:{rows:9,cols:7,base:8,m:[[0,1,1,1,0,1,1],[1,0,0,0,1,1,0],[1,0,0,0,0,1,0],[1,0,0,0,0,1,0],[1,0,0,0,1,1,0],[0,1,1,1,0,1,0],[0,0,0,0,0,1,0],[0,0,0,0,0,1,0],[0,0,0,0,1,1,1]]},
+  r:{rows:8,cols:7,base:8,m:[[1,1,0,0,1,1,1],[0,1,0,1,0,0,1],[0,1,1,0,0,0,0],[0,1,0,0,0,0,0],[0,1,0,0,0,0,0],[0,1,0,0,0,0,0],[0,1,0,0,0,0,0],[1,1,1,0,0,0,0]]},
+  s:{rows:8,cols:7,base:8,m:[[0,1,1,1,1,0,1],[1,0,0,0,0,1,1],[1,0,0,0,0,0,1],[0,1,1,1,1,0,0],[0,0,0,0,0,1,0],[1,0,0,0,0,0,1],[1,1,0,0,0,0,1],[1,0,1,1,1,1,0]]},
+  t:{rows:10,cols:7,base:10,m:[[0,1,1,0,0,0,0],[0,0,1,0,0,0,0],[0,0,1,0,0,0,0],[1,1,1,1,0,0,0],[0,0,1,0,0,0,0],[0,0,1,0,0,0,0],[0,0,1,0,0,0,0],[0,0,1,0,0,1,0],[0,0,1,0,0,1,0],[0,0,0,1,1,0,0]]},
+  u:{rows:8,cols:7,base:8,m:[[1,1,0,0,1,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,1,0,0,1,0],[0,0,0,1,1,0,1]]},
+  v:{rows:8,cols:7,base:8,m:[[1,1,1,0,1,1,1],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,0,1,0,1,0,0],[0,0,1,0,1,0,0],[0,0,0,1,0,0,0]]},
+  w:{rows:8,cols:11,base:8,m:[[1,1,1,0,0,0,0,0,1,1,1],[0,1,0,0,0,0,0,0,0,1,0],[0,1,0,0,0,0,0,0,0,1,0],[0,1,0,0,0,1,0,0,0,1,0],[0,1,0,0,1,0,1,0,0,1,0],[0,0,1,0,1,0,1,0,1,0,0],[0,0,1,0,1,0,1,0,1,0,0],[0,0,0,1,0,0,0,1,0,0,0]]},
+  x:{rows:8,cols:7,base:8,m:[[1,1,1,0,1,1,1],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,0,1,0,1,0,0],[0,0,0,1,0,0,0],[0,0,1,0,1,0,0],[0,1,0,0,0,1,0],[1,1,1,0,1,1,1]]},
+  // y descendante
+  y:{rows:9,cols:7,base:8,m:[[1,1,1,0,1,1,1],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,1,0,0,0,1,0],[0,0,1,0,1,0,0],[0,0,1,0,1,0,0],[1,0,0,1,0,0,0],[1,0,0,1,0,0,0],[0,1,1,0,0,0,0]]},
+  z:{rows:8,cols:7,base:8,m:[[1,1,1,1,1,1,1],[1,0,0,0,0,0,1],[0,1,0,0,0,1,0],[0,0,0,0,1,0,0],[0,0,0,1,0,0,0],[0,0,1,0,0,0,0],[0,1,0,0,0,0,1],[1,1,1,1,1,1,1]]},
+};
+const AVAIL = Object.keys(LETTERS);
+
+// Cap-line = haut des normales (8 rangées au-dessus baseline)
+// Ascendantes (base=10) dépassent de 2 rangées au-dessus
+// Descendantes (base=8) s'alignent en haut avec les normales, descendent en dessous
+const CAP_ROWS  = 8;   // hauteur des lettres normales
+const ASC_EXTRA = 2;   // rangées supplémentaires des ascendantes au-dessus cap-line
+const DESC_EXTRA= 2;   // rangées descendantes sous la baseline
+const ASC_ROWS  = CAP_ROWS + ASC_EXTRA;  // = 10
+const LINE_ROWS = ASC_ROWS + DESC_EXTRA; // = 12 rangées totales par ligne
+
+/* ══════════════════════ STATE ══════════════════════ */
+let P={cw:40,ch:40,sx:1,sy:1,sp:6,rr:0,fill:'#1A1A18',bg:'#F2EFE9'};
+let mode='texte', selL='a', textVal='';
+const svgEl = document.getElementById('preview-svg');
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ══════════════════════ SVG HELPERS ══════════════════════ */
+function svgRect(x,y,w,h,r,fill){
+  const el=document.createElementNS(NS,'rect');
+  el.setAttribute('x',x); el.setAttribute('y',y);
+  el.setAttribute('width',w); el.setAttribute('height',h);
+  el.setAttribute('fill',fill);
+  if(r>0){el.setAttribute('rx',r);el.setAttribute('ry',r);}
+  return el;
+}
+
+function getLines(){
+  return textVal.split('\n').map(line=>
+    line.toLowerCase().split('').filter(ch=>LETTERS[ch]||ch===' ')
+  );
+}
+
+// Avance horizontale d'une lettre en px (override adv pour i et l)
+function letterAdv(ch, sc){
+  const L = LETTERS[ch];
+  const cols = L.adv !== undefined ? L.adv : L.cols;
+  return (cols * P.cw + P.sp) * sc;
+}
+
+function lineWidth(line, sc){
+  let lw = 0;
+  line.forEach(ch => {
+    if(ch===' ') lw += (P.cw*2 + P.sp)*sc;
+    else if(LETTERS[ch]) lw += letterAdv(ch, sc);
+  });
+  return Math.max(0, lw - P.sp*sc);
+}
+
+function getScale(){
+  const VW = svgEl.clientWidth || window.innerWidth - 300;
+  const VH = svgEl.clientHeight || window.innerHeight;
+  const PAD = 60;
+
+  if(mode==='lettre'){
+    const L=LETTERS[selL];
+    return Math.min(1,(VW-PAD)/(L.cols*P.cw),(VH-PAD)/(L.rows*P.ch));
+  }
+
+  const lines=getLines();
+  if(!lines.some(l=>l.some(ch=>LETTERS[ch]))) return 1;
+
+  const nLineH = LINE_ROWS * P.ch;
+  const nLineGap = P.ch * 0.5;
+  const nTotalH = lines.length*nLineH + (lines.length-1)*nLineGap;
+  const maxNW = Math.max(...lines.map(l=>lineWidth(l,1)));
+
+  return Math.min(1, (VW-PAD)/Math.max(maxNW,1), (VH-PAD)/Math.max(nTotalH,1));
+}
+
+/* ══════════════════════ DRAW (SVG) ══════════════════════ */
+function draw(){
+  while(svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+  const VW=svgEl.clientWidth||window.innerWidth-300;
+  const VH=svgEl.clientHeight||window.innerHeight;
+  svgEl.appendChild(svgRect(0,0,VW,VH,0,P.bg));
+
+  const pl=document.getElementById('placeholder');
+
+  if(mode==='lettre'){
+    pl.style.display='none';
+    const L=LETTERS[selL]; if(!L) return;
+    const sc=getScale();
+    const lw=L.cols*P.cw*sc, lh=L.rows*P.ch*sc;
+    addMatrixSVG(L.m,(VW-lw)/2,(VH-lh)/2,sc);
+    return;
+  }
+
+  const lines=getLines();
+  const hasChars=lines.some(l=>l.some(ch=>LETTERS[ch]));
+  pl.style.display=hasChars?'none':'flex';
+  if(!hasChars) return;
+
+  const sc=getScale();
+  const lineH = LINE_ROWS * P.ch * sc;   // hauteur totale de la ligne (asc+desc)
+  const lineGap = P.ch * 0.5 * sc;
+  const totalH = lines.length*lineH + (lines.length-1)*lineGap;
+  // Y du haut de la première ligne
+  let lineTop = (VH - totalH) / 2;
+
+  lines.forEach(line => {
+    const lw = lineWidth(line, sc);
+    let cx = (VW - lw) / 2;
+    // cap-line Y = lineTop + ASC_EXTRA*ch*sc (les ascendantes dépassent de ASC_EXTRA au-dessus)
+    const capLine = lineTop + ASC_EXTRA * P.ch * sc;
+
+    line.forEach(ch => {
+      if(ch===' '){cx+=(P.cw*2+P.sp)*sc; return;}
+      const L=LETTERS[ch]; if(!L) return;
+      // oy : le top de la lettre se place à :
+      //   cap-line − (base − CAP_ROWS) * ch * sc   pour les ascendantes (base>8 → montent au-dessus)
+      //   cap-line                                  pour les normales et descendantes (base=8)
+      const oy = capLine - (L.base - CAP_ROWS) * P.ch * sc;
+      addMatrixSVG(L.m, cx, oy, sc);
+      cx += letterAdv(ch, sc);
+    });
+    lineTop += lineH + lineGap;
+  });
+}
+
+function addMatrixSVG(m, ox, oy, sc){
+  const g=document.createElementNS(NS,'g');
+  for(let r=0;r<m.length;r++) for(let c=0;c<m[r].length;c++){
+    if(m[r][c]!==1) continue;
+    const cw=P.cw*sc, ch=P.ch*sc;
+    const rw=cw*P.sx, rh=ch*P.sy;
+    const dx=(cw-rw)/2, dy=(ch-rh)/2;
+    const rad=Math.min(P.rr*sc,rw/2,rh/2);
+    g.appendChild(svgRect(ox+c*cw+dx, oy+r*ch+dy, rw, rh, rad, P.fill));
+  }
+  svgEl.appendChild(g);
+}
+
+/* ══════════════════════ KEYBOARD ══════════════════════ */
+function buildKB(){
+  const kb=document.getElementById('kb'); kb.innerHTML='';
+  'abcdefghijklmnopqrstuvwxyz'.split('').forEach(ch=>{
+    const b=document.createElement('button');
+    b.className='key'+(AVAIL.includes(ch)?'':' na')+(ch===selL?' on':'');
+    b.textContent=ch; b.id='k-'+ch;
+    b.onclick=()=>pickL(ch); kb.appendChild(b);
+  });
+}
+function pickL(ch){
+  if(!AVAIL.includes(ch)) return;
+  selL=ch;
+  document.querySelectorAll('.key').forEach(k=>k.classList.remove('on'));
+  const el=document.getElementById('k-'+ch); if(el) el.classList.add('on');
+  draw();
+}
+function setMode(m){
+  mode=m;
+  document.getElementById('tab-t').classList.toggle('active',m==='texte');
+  document.getElementById('tab-l').classList.toggle('active',m==='lettre');
+  document.getElementById('sec-t').style.display=m==='texte'?'':'none';
+  document.getElementById('sec-l').style.display=m==='lettre'?'':'none';
+  draw();
+}
+
+/* ══════════════════════ CONTROLS ══════════════════════ */
+function initControls(){
+  [['s-cw','v-cw','cw',v=>+v,v=>v],
+   ['s-ch','v-ch','ch',v=>+v,v=>v],
+   ['s-sx','v-sx','sx',v=>+v,v=>parseFloat(v).toFixed(2)],
+   ['s-sy','v-sy','sy',v=>+v,v=>parseFloat(v).toFixed(2)],
+   ['s-sp','v-sp','sp',v=>+v,v=>v],
+   ['s-rr','v-rr','rr',v=>+v,v=>v],
+  ].forEach(([id,vid,key,parse,fmt])=>{
+    document.getElementById(id).addEventListener('input',e=>{
+      P[key]=parse(e.target.value);
+      document.getElementById(vid).textContent=fmt(e.target.value);
+      updateSt(); draw();
+    });
+  });
+  ['c-fill','c-bg'].forEach(id=>{
+    document.getElementById(id).addEventListener('input',e=>{
+      if(id==='c-fill') P.fill=e.target.value; else P.bg=e.target.value;
+      draw();
+    });
+  });
+  document.getElementById('ti').addEventListener('input',e=>{textVal=e.target.value;draw();});
+  window.addEventListener('resize',draw);
+}
+function updateSt(){
+  document.getElementById('st-c').textContent=`${P.cw}×${P.ch}`;
+  document.getElementById('st-s').textContent=`${P.sx.toFixed(2)}×${P.sy.toFixed(2)}`;
+  document.getElementById('st-r').textContent=P.rr;
+}
+
+/* ══════════════════════ EXPORT PNG (via offscreen canvas) ══════════════════════ */
+function expPNG(){
+  const VW=svgEl.clientWidth, VH=svgEl.clientHeight;
+  const xml=new XMLSerializer().serializeToString(svgEl);
+  const blob=new Blob([xml],{type:'image/svg+xml'});
+  const url=URL.createObjectURL(blob);
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.createElement('canvas');
+    const dpr=window.devicePixelRatio||2;
+    c.width=VW*dpr; c.height=VH*dpr;
+    const ctx=c.getContext('2d');
+    ctx.scale(dpr,dpr);
+    ctx.drawImage(img,0,0,VW,VH);
+    URL.revokeObjectURL(url);
+    const a=document.createElement('a');
+    a.href=c.toDataURL('image/png');
+    a.download='modulo_typewriter.png'; a.click();
+    toast('PNG exporté ✓');
+  };
+  img.src=url;
+}
+
+/* ══════════════════════ EXPORT SVG ══════════════════════ */
+function expSVG(){
+  // build clean export SVG at natural scale (no viewport fitting)
+  const single=(mode==='lettre');
+  let content='', svgW, svgH;
+  const PAD=40;
+
+  function addR(x,y,w,h,r){
+    const rr=r>0?` rx="${r.toFixed(2)}" ry="${r.toFixed(2)}"` : '';
+    content+=`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"${rr}/>`;
+  }
+  function addM(m,ox,oy){
+    for(let r=0;r<m.length;r++) for(let c=0;c<m[r].length;c++){
+      if(m[r][c]!==1) continue;
+      const rw=P.cw*P.sx, rh=P.ch*P.sy;
+      const dx=(P.cw-rw)/2, dy=(P.ch-rh)/2;
+      addR(ox+c*P.cw+dx, oy+r*P.ch+dy, rw, rh, Math.min(P.rr,rw/2,rh/2));
+    }
+  }
+
+  if(single){
+    const L=LETTERS[selL];
+    svgW=L.cols*P.cw+PAD*2; svgH=L.rows*P.ch+PAD*2;
+    addM(L.m,PAD,PAD);
+  } else {
+    const lines=getLines();
+    const maxRows=Math.max(...AVAIL.map(ch=>LETTERS[ch].rows));
+    const nLineH=maxRows*P.ch, nLineGap=P.ch*0.5;
+    let maxNW=0;
+    lines.forEach(line=>{
+      let lw=0;
+      line.forEach(ch=>{ if(ch===' ')lw+=P.cw*2+P.sp; else if(LETTERS[ch])lw+=LETTERS[ch].cols*P.cw+P.sp; });
+      lw=Math.max(0,lw-P.sp); if(lw>maxNW)maxNW=lw;
+    });
+    svgW=maxNW+PAD*2;
+    svgH=lines.length*nLineH+(lines.length-1)*nLineGap+PAD*2;
+    let sy=PAD;
+    lines.forEach(line=>{
+      let lw=0;
+      line.forEach(ch=>{ if(ch===' ')lw+=P.cw*2+P.sp; else if(LETTERS[ch])lw+=LETTERS[ch].cols*P.cw+P.sp; });
+      lw=Math.max(0,lw-P.sp);
+      let cx=(svgW-lw)/2;
+      line.forEach(ch=>{
+        if(ch===' '){cx+=P.cw*2+P.sp;return;}
+        if(!LETTERS[ch]) return;
+        const L=LETTERS[ch], lhL=L.rows*P.ch, yOff=nLineH-lhL;
+        addM(L.m,cx,sy+yOff); cx+=L.cols*P.cw+P.sp;
+      });
+      sy+=nLineH+nLineGap;
+    });
+  }
+
+  const svg=`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">\n<rect width="${svgW}" height="${svgH}" fill="${P.bg}"/>\n<g fill="${P.fill}">\n${content}\n</g>\n</svg>`;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+  a.download='modulo_typewriter.svg'; a.click();
+  toast('SVG exporté ✓');
+}
+
+/* ══════════════════════ EXPORT TTF ══════════════════════ */
+function expTTF(){
+  if(typeof opentype==='undefined'){toast('opentype.js manquant');return;}
+  toast('Génération de la police…');
+  setTimeout(()=>{
+    try{
+      const EM=1000;
+      const maxRows=Math.max(...AVAIL.map(ch=>LETTERS[ch].rows));
+      const unitScale=EM/(maxRows*P.ch);
+
+      function matrixToPath(L){
+        const path=new opentype.Path();
+        for(let r=0;r<L.m.length;r++) for(let c=0;c<L.m[r].length;c++){
+          if(L.m[r][c]!==1) continue;
+          const cw=P.cw*unitScale, ch=P.ch*unitScale;
+          const rw=cw*P.sx, rh=ch*P.sy;
+          const dx=(cw-rw)/2, dy=(ch-rh)/2;
+          const totalH=L.rows*ch;
+          const px=c*cw+dx;
+          const py_top=totalH-(r*ch+dy);
+          const py_bot=py_top-rh;
+          const rad=Math.min(P.rr*unitScale,rw/2,rh/2);
+          if(rad>0){
+            path.moveTo(px+rad,py_top);
+            path.lineTo(px+rw-rad,py_top); path.quadraticCurveTo(px+rw,py_top,px+rw,py_top-rad);
+            path.lineTo(px+rw,py_bot+rad); path.quadraticCurveTo(px+rw,py_bot,px+rw-rad,py_bot);
+            path.lineTo(px+rad,py_bot);    path.quadraticCurveTo(px,py_bot,px,py_bot+rad);
+            path.lineTo(px,py_top-rad);    path.quadraticCurveTo(px,py_top,px+rad,py_top);
+            path.close();
+          } else {
+            path.moveTo(px,py_top); path.lineTo(px+rw,py_top);
+            path.lineTo(px+rw,py_bot); path.lineTo(px,py_bot); path.close();
+          }
+        }
+        return path;
+      }
+
+      const glyphs=[
+        new opentype.Glyph({name:'.notdef',unicode:0,advanceWidth:500,path:new opentype.Path()}),
+        new opentype.Glyph({name:'space',unicode:32,advanceWidth:Math.round(P.cw*2*unitScale),path:new opentype.Path()}),
+      ];
+      AVAIL.forEach(ch=>{
+        const L=LETTERS[ch];
+        glyphs.push(new opentype.Glyph({
+          name:ch,unicode:ch.charCodeAt(0),
+          advanceWidth:Math.round((L.cols*P.cw+P.sp)*unitScale),
+          path:matrixToPath(L)
+        }));
+      });
+      const font=new opentype.Font({
+        familyName:'ModuloTypewriter',
+        styleName:`W${P.cw}H${P.ch}`,
+        unitsPerEm:EM,
+        ascender:Math.round(maxRows*P.ch*unitScale),
+        descender:0,
+        glyphs
+      });
+      font.download('ModuloTypewriter.ttf');
+      toast('Police TTF téléchargée ✓');
+    }catch(e){console.error(e);toast('Erreur: '+e.message);}
+  },80);
+}
+
+/* ══════════════════════ CONFIG ══════════════════════ */
+function saveCfg(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({v:3,P,mode,selL},null,2)],{type:'application/json'}));
+  a.download='modulo_config.json'; a.click(); toast('Config sauvegardée ✓');
+}
+function loadCfg(e){
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const cfg=JSON.parse(ev.target.result);
+      if(cfg.P){
+        P={...P,...cfg.P};
+        [['s-cw','v-cw','cw'],['s-ch','v-ch','ch'],['s-sx','v-sx','sx'],['s-sy','v-sy','sy'],['s-sp','v-sp','sp'],['s-rr','v-rr','rr']].forEach(([sid,vid,key])=>{
+          const el=document.getElementById(sid); if(!el)return;
+          el.value=P[key];
+          document.getElementById(vid).textContent=['sx','sy'].includes(key)?P[key].toFixed(2):P[key];
+        });
+        document.getElementById('c-fill').value=P.fill||'#1A1A18';
+        document.getElementById('c-bg').value=P.bg||'#F2EFE9';
+      }
+      if(cfg.selL) pickL(cfg.selL);
+      if(cfg.mode) setMode(cfg.mode);
+      updateSt(); draw(); toast('Config chargée ✓');
+    }catch{toast('Fichier invalide');}
+  };
+  r.readAsText(f);
+}
+
+/* ══════════════════════ TOAST ══════════════════════ */
+let _tt=null;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  if(_tt)clearTimeout(_tt); _tt=setTimeout(()=>el.classList.remove('show'),2400);
+}
+
+/* ══════════════════════ BOOT ══════════════════════ */
+document.addEventListener('DOMContentLoaded',()=>{
+  buildKB(); initControls(); updateSt(); draw();
+});
+</script>
+</body>
+</html>
